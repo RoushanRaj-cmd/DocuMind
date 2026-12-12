@@ -15,7 +15,7 @@ jobs:
         with:
           python-version: "3.11"
       - name: Install lint and test tools
-        run: pip install pytest ruff python-dotenv
+        run: pip install pytest ruff numpy python-dotenv
       - name: Lint with ruff
         run: ruff check app.py modules utils tests
       - name: Run unit tests
