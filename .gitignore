@@ -1,25 +1,15 @@
-# Environments
-venv/
-env/
-.env
-
-# Python Caches
 __pycache__/
 *.py[cod]
 *$py.class
-*.so
-
-# App Specific Data
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.env
+logs/
 assets/
 chroma_db/
-chainlit.db
-.chainlit/
-
-# Media and Documents
-*.pdf
+data/
+*.db
 *.mp3
-*.wav
-
-# OS generated files
-.DS_Store
-Thumbs.db
+.chainlit/

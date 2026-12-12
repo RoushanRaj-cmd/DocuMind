@@ -1,83 +1,70 @@
-# modules/rag.py
+"""Persistent ChromaDB vector store and LlamaIndex + Groq query engine."""
+
 import os
+
 from dotenv import load_dotenv
-from llama_index.core import VectorStoreIndex, Settings
-from llama_index.embeddings.huggingface import HuggingFaceEmbedding
-from llama_index.llms.groq import Groq
-from llama_index.vector_stores.chroma import ChromaVectorStore
-import chromadb
-from llama_index.core.storage import StorageContext
+
+from utils.exceptions import QueryEngineError, log_exceptions
 from utils.logger import setup_logger
-from utils.exceptions import log_exceptions
 
 logger = setup_logger(__name__)
-
-# Load environment variables
 load_dotenv()
 
-# 1. SETUP: Configure models globally
-# Use a smaller, faster embedding model optimized for CPU
-logger.info("⚙️ Loading Embedding Model (Local)...")
-Settings.embed_model = HuggingFaceEmbedding(
-    model_name="sentence-transformers/all-MiniLM-L6-v2"
-)
+_MODELS_CONFIGURED = False
 
-# Use Groq for the LLM (Fast & Free)
-logger.info("⚙️ Connecting to Groq LLM...")
-Settings.llm = Groq(model="llama-3.1-8b-instant", api_key=os.getenv("GROQ_API_KEY"))
+
+def configure_models(force: bool = False) -> None:
+    """Lazily initialize local HuggingFace embeddings and Groq LLM settings."""
+    global _MODELS_CONFIGURED
+    if _MODELS_CONFIGURED and not force:
+        return
+
+    api_key = os.getenv("GROQ_API_KEY")
+    if not api_key:
+        raise QueryEngineError("GROQ_API_KEY is not set. Configure it in .env before querying.")
+
+    from llama_index.core import Settings
+    from llama_index.embeddings.huggingface import HuggingFaceEmbedding
+    from llama_index.llms.groq import Groq
+
+    embed_model_name = os.getenv("EMBED_MODEL_NAME", "sentence-transformers/all-MiniLM-L6-v2")
+    groq_model_name = os.getenv("GROQ_MODEL_NAME", "llama-3.1-8b-instant")
+
+    logger.info("Loading embedding model: %s", embed_model_name)
+    Settings.embed_model = HuggingFaceEmbedding(model_name=embed_model_name)
+
+    logger.info("Configuring Groq LLM: %s", groq_model_name)
+    Settings.llm = Groq(model=groq_model_name, api_key=api_key)
+    _MODELS_CONFIGURED = True
+
 
 @log_exceptions
-def create_query_engine(documents=None):
-    """
-    Connects to the Persistent ChromaDB.
-    If documents are provided, it indexes them.
-    If no documents, it just connects to existing data.
-    """
-    
-    # 1. Connect to local Persistent ChromaDB
+def create_query_engine(
+    documents=None,
+    collection_name: str = "documind_collection",
+    similarity_top_k: int = 3,
+):
+    """Connect to persistent ChromaDB, optionally index documents, and return a query engine."""
+    configure_models()
+
+    import chromadb
+    from llama_index.core import VectorStoreIndex
+    from llama_index.core.storage import StorageContext
+    from llama_index.vector_stores.chroma import ChromaVectorStore
+
     chroma_db_path = os.getenv("CHROMA_DB_PATH", "./chroma_db")
-    logger.info(f"🔌 Connecting to persistent ChromaDB at {chroma_db_path}...")
-    
-    # Persistent Client connects to the local disk
+    logger.info("Connecting to persistent ChromaDB at %s", chroma_db_path)
+
     db = chromadb.PersistentClient(path=chroma_db_path)
-    
-    # Get or Create the collection
-    chroma_collection = db.get_or_create_collection("documind_collection")
-    
-    # Set up LlamaIndex storage
+    chroma_collection = db.get_or_create_collection(collection_name)
     vector_store = ChromaVectorStore(chroma_collection=chroma_collection)
     storage_context = StorageContext.from_defaults(vector_store=vector_store)
-    
-    # 2. LOGIC: Index new docs OR Load existing index
-    if documents:
-        logger.info("🧠 Indexing new documents into Persistent DB...")
-        index = VectorStoreIndex.from_documents(
-            documents,
-            storage_context=storage_context
-        )
-    else:
-        logger.info("📂 Loading existing Index from Persistent DB...")
-        index = VectorStoreIndex.from_vector_store(
-            vector_store,
-            storage_context=storage_context
-        )
-        
-    return index.as_query_engine(similarity_top_k=3)
 
-if __name__ == "__main__":
-    # TEST BLOCK
-    from ingestion import load_document
-    
-    # 1. Load Data
-    docs = load_document("modules/test.pdf") # Ensure test.pdf is still there
-    
-    # 2. Build Brain
-    engine = create_query_engine(docs)
-    
-    # 3. Ask Question
-    question = "What is the main advantage of the Transformer model?"
-    print(f"\n❓ Asking: {question}")
-    response = engine.query(question)
-    
-    print("\n🤖 Answer:")
-    print(response)
+    if documents:
+        logger.info("Indexing %d document(s) into ChromaDB.", len(documents))
+        index = VectorStoreIndex.from_documents(documents, storage_context=storage_context)
+    else:
+        logger.info("Loading existing index from ChromaDB.")
+        index = VectorStoreIndex.from_vector_store(vector_store, storage_context=storage_context)
+
+    return index.as_query_engine(similarity_top_k=similarity_top_k)

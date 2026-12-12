@@ -2,6 +2,7 @@ import logging
 import os
 from logging.handlers import RotatingFileHandler
 
+
 def setup_logger(name="DocuMind", log_dir="logs", log_file="app.log", level=logging.DEBUG):
     """
     Sets up a detailed logger with console and file output.
@@ -12,7 +13,7 @@ def setup_logger(name="DocuMind", log_dir="logs", log_file="app.log", level=logg
 
     logger = logging.getLogger(name)
     logger.setLevel(level)
-    
+
     # Avoid duplicate logs if setup_logger is called multiple times
     if logger.hasHandlers():
         logger.handlers.clear()

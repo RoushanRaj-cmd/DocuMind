@@ -1,0 +1,18 @@
+[project]
+name = "documind"
+version = "1.0.0"
+description = "Containerized RAG assistant for PDF analysis with LlamaIndex, ChromaDB, Groq, and async Edge-TTS audio briefings."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

@@ -1,18 +1,32 @@
-# modules/notebook_utils.py
-from utils.logger import setup_logger
+"""Document briefing, follow-up question, and podcast script generators."""
+
+import re
+from typing import List
+
 from utils.exceptions import log_exceptions
+from utils.logger import setup_logger
 
 logger = setup_logger(__name__)
 
+_BULLET_PREFIX = re.compile(r"^[\-\*\d\.\)\s]+")
+
+
+def parse_suggested_questions(raw_text: str, max_questions: int = 3) -> List[str]:
+    """Extract clean follow-up questions from newline-separated LLM output."""
+    questions: List[str] = []
+    for line in raw_text.strip().splitlines():
+        cleaned = _BULLET_PREFIX.sub("", line.strip()).strip()
+        if cleaned and "?" in cleaned:
+            questions.append(cleaned)
+        if len(questions) >= max_questions:
+            break
+    return questions
+
+
 @log_exceptions
-def generate_briefing(query_engine):
-    """
-    Generates a structured briefing document (Summary + Key Risks/Insights).
-    Simulates the 'NotebookLM' overview.
-    """
-    logger.info("📝 Generating Briefing Document...")
-    
-    # We force a structured output via the prompt
+def generate_briefing(query_engine) -> str:
+    """Generate a structured executive briefing from the indexed document."""
+    logger.info("Generating briefing document...")
     prompt = (
         "Analyze the provided document and generate a structured briefing "
         "using the following format strictly:\n"
@@ -25,68 +39,34 @@ def generate_briefing(query_engine):
         "## Critical Data/Methodology\n"
         "[Mention specific models, numbers, or techniques used]"
     )
-    
     response = query_engine.query(prompt)
     return response.response
 
+
 @log_exceptions
-def generate_suggested_questions(query_engine):
-    """
-    Generates 3 follow-up questions to guide the user.
-    """
-    logger.info("🤔 Generating Suggested Questions...")
-    
+def generate_suggested_questions(query_engine, max_questions: int = 3) -> List[str]:
+    """Generate up to max_questions follow-up prompts grounded in the document."""
+    logger.info("Generating suggested questions...")
     prompt = (
-        "Based on the document, suggest 3 specific, interesting questions "
-        "a user might want to ask to learn more. "
+        f"Based on the document, suggest {max_questions} specific questions "
+        "a reader might ask to explore key claims or methodology. "
         "Return ONLY the questions, separated by newlines."
     )
-    
     response = query_engine.query(prompt)
-    
-    # Clean up the output into a python list
-    questions_text = response.response.strip()
-    questions = [q.strip() for q in questions_text.split('\n') if "?" in q]
-    
-    return questions[:3] # Ensure we return max 3
+    return parse_suggested_questions(response.response, max_questions=max_questions)
+
 
 @log_exceptions
-def generate_podcast_script(query_engine):
-    """
-    Generates a conversational script between two hosts.
-    """
-    logger.info("🎙️ Generating Podcast Script...")
-    
+def generate_podcast_script(query_engine) -> str:
+    """Generate a 2-minute conversational dialogue between two hosts."""
+    logger.info("Generating podcast script...")
     prompt = (
         "Turn the key findings of this document into a 2-minute engaging podcast script "
-        "between two hosts, 'Alex' (skeptical/curious) and 'Jamie' (expert/enthusiastic). "
-        "Focus on the 'Why this matters' aspect. "
-        "Strictly use this format:\n"
+        "between two hosts, 'Alex' (skeptical/curious) and 'Jamie' (expert/analytical). "
+        "Focus on why the findings matter. Strictly use this format:\n"
         "Alex: [Line]\n"
         "Jamie: [Line]\n"
-        "Alex: [Line]\n"
-        "..."
+        "Alex: [Line]"
     )
-    
     response = query_engine.query(prompt)
     return response.response
-
-if __name__ == "__main__":
-    # TEST BLOCK
-    from ingestion import load_document
-    from rag import create_query_engine
-    
-    # 1. Setup
-    docs = load_document("modules/test.pdf")
-    engine = create_query_engine(docs)
-    
-    # 2. Test Briefing
-    briefing = generate_briefing(engine)
-    print("\n--- BRIEFING DOC ---\n")
-    print(briefing)
-    
-    # 3. Test Suggestions
-    suggestions = generate_suggested_questions(engine)
-    print("\n--- SUGGESTIONS ---\n")
-    for q in suggestions:
-        print(f"👉 {q}")
