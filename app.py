@@ -16,6 +16,7 @@ from modules.notebook_utils import (
     generate_suggested_questions,
 )
 from modules.rag import create_query_engine
+from utils.db_init import ensure_sqlite_schema
 from utils.exceptions import async_log_exceptions
 from utils.logger import setup_logger
 from utils.rate_limiter import RateLimiter
@@ -28,6 +29,7 @@ DATA_DIR.mkdir(parents=True, exist_ok=True)
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
 DATABASE_URL = os.getenv("DATABASE_URL", f"sqlite+aiosqlite:///{DATA_DIR / 'chainlit.db'}")
+ensure_sqlite_schema(DATABASE_URL)
 cl_data._data_layer = SQLAlchemyDataLayer(conninfo=DATABASE_URL)
 
 rate_limiter = RateLimiter(

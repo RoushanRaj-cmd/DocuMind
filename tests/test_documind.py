@@ -196,3 +196,36 @@ def test_dual_mode_ingestion_resolution(tmp_path):
     args = build_parser().parse_args(["--pdf", "book.pdf", "--html"])
     assert args.pdf == "book.pdf"
     assert args.html is True
+
+
+def test_chapter_and_title_case_section_detection():
+    pages = [
+        {
+            "page": 1,
+            "content": [
+                {"type": "paragraph", "text": "Chapter 1: Introduction to AI", "y": 10},
+                {"type": "paragraph", "text": "1.1 Overview of Retrieval Systems", "y": 30},
+                {"type": "paragraph", "text": "Dense retrieval grounds LLM outputs.", "y": 50},
+            ],
+        }
+    ]
+    doc = structure_document(pages, "AI Handbook")
+    assert len(doc["chapters"]) == 1
+    assert doc["chapters"][0]["chapter_id"] == "1"
+    sections = doc["chapters"][0]["sections"]
+    assert any("1.1 Overview of Retrieval Systems" in s["section_title"] for s in sections)
+
+
+def test_ensure_sqlite_schema_creates_chainlit_tables(tmp_path):
+    import sqlite3
+
+    from utils.db_init import ensure_sqlite_schema
+
+    db_file = tmp_path / "chainlit.db"
+    ensure_sqlite_schema(f"sqlite+aiosqlite:///{db_file}")
+    with sqlite3.connect(db_file) as conn:
+        tables = {
+            row[0]
+            for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()
+        }
+    assert {"users", "threads", "steps", "elements", "feedbacks"}.issubset(tables)

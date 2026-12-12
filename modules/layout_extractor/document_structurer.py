@@ -5,8 +5,8 @@ from typing import Dict, List, Optional
 
 from modules.layout_extractor.text_cleaner import clean_text, merge_paragraphs
 
-CHAPTER_RE = re.compile(r"^CHAPTER\s+(\d+)", re.IGNORECASE)
-SECTION_RE = re.compile(r"^(\d+\.\d+)\s+[A-Z\s]+$")
+CHAPTER_RE = re.compile(r"^CHAPTER\s+(\d+)\b", re.IGNORECASE)
+SECTION_RE = re.compile(r"^(\d+\.\d+)\s+[A-Z][A-Za-z0-9\s,\-:()]+$")
 
 
 def create_chapter(id: str, title: str) -> Dict:

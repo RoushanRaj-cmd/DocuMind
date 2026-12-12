@@ -17,7 +17,8 @@ python-dotenv==1.0.1
 nest_asyncio==1.6.0
 edge-tts>=7.2.8
 pydantic<2.10.2
-sqlalchemy
+sqlalchemy[asyncio]
+greenlet
 aiosqlite
 
 # Layout-aware local PDF extraction (merged from book_rag_agent)

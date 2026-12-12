@@ -1,12 +1,12 @@
-"""Text cleaning utilities."""
+"""Text cleaning utilities for textbook and technical PDF extraction."""
 
 import re
 from typing import List
 
+# Strip recurring running headers/footers while preserving actual "Chapter N" headings.
 HEADER_PATTERNS = [
     r"Science\s*\d*",
     r"Reprint\s*\d{4}-\d{2}",
-    r"CHAPTER\s+\d+",
     r"NCERT\s*",
     r"^\d+$",
 ]
@@ -14,13 +14,15 @@ SENTENCE_END = re.compile(r"[.!?:;]$")
 
 
 def clean_text(text: str) -> str:
-    for p in HEADER_PATTERNS:
-        text = re.sub(p, "", text, flags=re.IGNORECASE)
+    """Remove boilerplate page headers/numbers and repair hyphenated line breaks."""
+    for pattern in HEADER_PATTERNS:
+        text = re.sub(pattern, "", text, flags=re.IGNORECASE)
     text = re.sub(r"(\w+)-\n(\w+)", r"\1\2", text)
     return re.sub(r"\s+", " ", text).strip()
 
 
 def merge_paragraphs(lines: List[str]) -> List[str]:
+    """Recombine wrapped PDF lines into complete sentence-terminated paragraphs."""
     if not lines:
         return []
     paragraphs, current = [], ""
