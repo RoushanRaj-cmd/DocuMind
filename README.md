@@ -10,42 +10,9 @@ Containerized document intelligence and Retrieval-Augmented Generation (RAG) wor
 
 ## System Architecture
 
-```mermaid
----
-config:
-  flowchart:
-    htmlLabels: false
-    padding: 18
----
-flowchart TB
-    PDF["PDF Upload\nChainlit UI or CLI"] --> ROUTER["Ingestion Router\nauto / layout / cloud"]
-
-    subgraph LOCAL["Local Layout Extractor"]
-        YOLO["YOLO Segmentation\nFigures & Equations"]
-        PYMU["PyMuPDF Span Filter\nDrop Masked Text"]
-        TREE["DocumentBuilder\nChapters & Sections"]
-        YOLO --> PYMU --> TREE
-    end
-
-    subgraph CLOUD["Cloud Parser"]
-        LP["LlamaParse\nPDF to Markdown"]
-    end
-
-    ROUTER -->|"Local / Weights"| YOLO
-    ROUTER -->|"Cloud API Key"| LP
-
-    TREE --> EMB["MiniLM-L6-v2\n384-d Embeddings"]
-    LP --> EMB
-    EMB --> CHROMA["ChromaDB\nVector Store"]
-
-    USER["Chat Query"] --> RL["Rate Limiter\nRedis / Memory"]
-    RL --> QE["LlamaIndex Engine\nGroq Llama-3.1-8B"]
-    CHROMA --> QE
-
-    QE --> QA["Cited Answers &\nBriefing Doc"]
-    QE --> TTS["Async Edge-TTS\nMP3 Podcast"]
-    QE --> SQL["SQLAlchemy\nChat Storage"]
-```
+<p align="center">
+  <img src="docs/architecture.svg" alt="DocuMind Multimodal RAG Architecture" width="100%" />
+</p>
 
 ## How It Works End to End
 
