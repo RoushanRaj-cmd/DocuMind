@@ -11,34 +11,40 @@ Containerized document intelligence and Retrieval-Augmented Generation (RAG) wor
 ## System Architecture
 
 ```mermaid
+---
+config:
+  flowchart:
+    htmlLabels: false
+    padding: 18
+---
 flowchart TB
-    PDF["PDF Upload<br/>(Chainlit UI or CLI)"] --> ROUTER["Dual-Mode Ingestion<br/>auto / layout / llamaparse"]
+    PDF["PDF Upload\nChainlit UI or CLI"] --> ROUTER["Ingestion Router\nauto / layout / cloud"]
 
-    subgraph LOCAL["Local Layout Extractor (modules/layout_extractor)"]
-        YOLO["YOLO Segmentation<br/>Equations, Tables, Figures"]
-        PYMU["PyMuPDF Span Filter<br/>Suppress Masked Regions"]
-        TREE["DocumentBuilder<br/>Chapters & Sections JSON"]
+    subgraph LOCAL["Local Layout Extractor"]
+        YOLO["YOLO Segmentation\nFigures & Equations"]
+        PYMU["PyMuPDF Span Filter\nDrop Masked Text"]
+        TREE["DocumentBuilder\nChapters & Sections"]
         YOLO --> PYMU --> TREE
     end
 
-    subgraph CLOUD["Cloud Parser (Optional)"]
-        LP["LlamaParse<br/>PDF to Markdown"]
+    subgraph CLOUD["Cloud Parser"]
+        LP["LlamaParse\nPDF to Markdown"]
     end
 
-    ROUTER -->|Offline / Weights| YOLO
-    ROUTER -->|Cloud API Key| LP
+    ROUTER -->|"Local / Weights"| YOLO
+    ROUTER -->|"Cloud API Key"| LP
 
-    TREE --> EMB["all-MiniLM-L6-v2<br/>384-d Embeddings"]
+    TREE --> EMB["MiniLM-L6-v2\n384-d Embeddings"]
     LP --> EMB
-    EMB --> CHROMA["ChromaDB<br/>Persistent Vector Store"]
+    EMB --> CHROMA["ChromaDB\nVector Store"]
 
-    USER["Chat Query"] --> RL["Sliding-Window Limiter<br/>Redis or In-Memory"]
-    RL --> QE["LlamaIndex Engine<br/>Groq llama-3.1-8b"]
+    USER["Chat Query"] --> RL["Rate Limiter\nRedis / Memory"]
+    RL --> QE["LlamaIndex Engine\nGroq Llama-3.1-8B"]
     CHROMA --> QE
 
-    QE --> QA["Cited Answers &<br/>Executive Briefings"]
-    QE --> TTS["Async Edge-TTS<br/>Two-Host MP3 Podcast"]
-    QE --> SQL["SQLAlchemy Layer<br/>SQLite / Postgres"]
+    QE --> QA["Cited Answers &\nBriefing Doc"]
+    QE --> TTS["Async Edge-TTS\nMP3 Podcast"]
+    QE --> SQL["SQLAlchemy\nChat Storage"]
 ```
 
 ## How It Works End to End
